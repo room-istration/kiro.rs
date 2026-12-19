@@ -53,6 +53,21 @@ async fn main() {
 
 
     // 加载凭证（支持单对象或数组格式）
+    // Keep public API and management credentials separate.
+    if let Ok(key) = std::env::var("ADMIN_API_KEY") {
+        let key = key.trim();
+        if key.len() < 32
+            || !key.bytes().all(|b| b.is_ascii_graphic())
+            || config.api_key.as_deref() == Some(key)
+            || std::env::var("KIRO_API_KEY").ok().as_deref() == Some(key)
+        {
+            tracing::warn!("Invalid or reused ADMIN_API_KEY; admin disabled");
+            config.admin_api_key = None;
+        } else {
+            config.admin_api_key = Some(key.to_owned());
+        }
+    }
+
     let credentials_path = args
         .credentials
         .unwrap_or_else(|| KiroCredentials::default_credentials_path().to_string());
