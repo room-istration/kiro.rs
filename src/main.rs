@@ -35,10 +35,22 @@ async fn main() {
     let config_path = args
         .config
         .unwrap_or_else(|| Config::default_config_path().to_string());
-    let config = Config::load(&config_path).unwrap_or_else(|e| {
+    let mut config = Config::load(&config_path).unwrap_or_else(|e| {
         tracing::error!("加载配置失败: {}", e);
         std::process::exit(1);
     });
+    if let Ok(key) = std::env::var("PROXY_API_KEY") {
+        if key.trim().len() < 32 {
+            tracing::error!("PROXY_API_KEY must be at least 32 bytes");
+            std::process::exit(1);
+        }
+        config.api_key = Some(key);
+        config.host = "0.0.0.0".to_owned();
+        if let Ok(port) = std::env::var("PORT") {
+            config.port = port.parse::<u16>().expect("Invalid PORT");
+        }
+    }
+
 
     // 加载凭证（支持单对象或数组格式）
     let credentials_path = args
@@ -198,7 +210,6 @@ async fn main() {
     // 启动服务器
     let addr = format!("{}:{}", config.host, config.port);
     tracing::info!("启动 Anthropic API 端点: {}", addr);
-    tracing::info!("API Key: {}***", &api_key[..(api_key.len() / 2)]);
     tracing::info!("可用 API:");
     tracing::info!("  GET  /v1/models");
     tracing::info!("  POST /v1/messages");
